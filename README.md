@@ -65,7 +65,7 @@ I build backends that stay fast under load and AI features that do real work. Re
 - [Microsoft Azure AI Essentials Professional Certificate](https://www.linkedin.com/learning/certificates/06d69d5b104b470fedc5b6c45bbb7fac179a055a9d7c9e7d6cfbf6c6e7b58af4) (Microsoft and LinkedIn)
 - [Generative AI Professional Certificate](https://www.linkedin.com/learning/certificates/86618d304861dc809c0032d5e6929ae2f1ab6816aa755463ebcae1f9dfd2ed2d) (Snowflake)
 - [AWS Cloud Practitioner Essentials](https://skillbuilder.aws/learn/94T2BEN85A/aws-cloud-practitioner-essentials/8D79F3AVR7) (course)
-- AWS Certified Machine Learning
+- AWS Machine Learning
 - Google Cloud AI
 
 **Software engineering**
