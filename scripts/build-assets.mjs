@@ -107,13 +107,15 @@ const STACK = [
 ];
 
 // Snapshot of the coding profiles (via Codolio), 25 Dec 2026. Update and re-run.
+// Each badge is [caption, image file in assets/badges]; the artwork is the
+// platform's own, so its star rating is already part of the picture.
 const CODING = [
   { name: "LeetCode", handle: "zeeshansaeed06", solved: 403,
-    badges: [["100 Days Badge 2026"], ["50 Days Badge 2026"]] },
+    badges: [["100 Days 2026", "lc-100-days.png"], ["50 Days 2026", "lc-50-days.png"]] },
   { name: "HackerRank", handle: "saeedzeeshan2003", solved: 146,
-    badges: [["Problem Solving", 6], ["Python", 5], ["SQL", 5], ["React", 5]] },
+    badges: [["Problem Solving", "hr-problem-solving.svg"], ["Python", "hr-python.svg"], ["SQL", "hr-sql.svg"], ["React", "hr-react.svg"]] },
   { name: "HackerEarth", handle: "zeeshansaeed", solved: 250,
-    badges: [["Master"], ["Data Structures", 6], ["Algorithms", 4], ["C"], ["JavaScript"]] },
+    badges: [["Master", "he-master.png"], ["Data Structures", "he-data-structures.png"], ["Algorithms", "he-algorithms.png"], ["C", "he-c.png"], ["JavaScript", "he-javascript.png"]] },
 ];
 
 // ------------------------------------------------------------------- hero --
@@ -428,71 +430,52 @@ const renderStack = (theme) => {
 
 // --------------------------------------------------------------- badges --
 
-// A 5-point star of outer radius r centred on (cx, cy).
-const star = (cx, cy, r, fill) => {
-  const points = Array.from({ length: 10 }, (_, i) => {
-    const radius = i % 2 === 0 ? r : r * 0.42;
-    const angle = (Math.PI / 5) * i - Math.PI / 2;
-    return `${round(cx + radius * Math.cos(angle))},${round(cy + radius * Math.sin(angle))}`;
-  });
-  return `<polygon points="${points.join(" ")}" fill="${fill}"/>`;
-};
-
-const CHIP = { size: 15, height: 32, pad: 13, gap: 10, starR: 6.5 };
-const chipWidth = ([name, stars]) =>
-  CHIP.pad * 2 + measure(name, FONTS.text, CHIP.size) + (stars ? 8 + CHIP.starR * 2 + 4 + measure(String(stars), FONTS.textBold, CHIP.size) : 0);
-
-// Draws one badge chip with its top-left corner at (x, top).
-const chip = (badge, x, top, theme) => {
-  const [name, stars] = badge;
-  const width = chipWidth(badge);
-  const mid = top + CHIP.height / 2;
-  const parts = [
-    `<rect x="${round(x + 0.5)}" y="${top + 0.5}" width="${round(width - 1)}" height="${CHIP.height - 1}" rx="${CHIP.height / 2}" fill="none" stroke="${theme.line}"/>`,
-    text({ x: x + CHIP.pad, y: mid + 5, value: name, font: FONTS.text, size: CHIP.size, fill: theme.text }),
-  ];
-  if (stars) {
-    const starX = x + CHIP.pad + measure(name, FONTS.text, CHIP.size) + 8 + CHIP.starR;
-    parts.push(star(starX, mid, CHIP.starR, theme.brass));
-    parts.push(text({ x: starX + CHIP.starR + 4, y: mid + 5, value: String(stars), font: FONTS.textBold, size: CHIP.size, fill: theme.brass }));
+// The badge images are embedded, because an SVG shown through <img> cannot
+// load anything from the network.
+const badgeData = new Map();
+const badgeImage = (file) => {
+  if (!badgeData.has(file)) {
+    const mime = file.endsWith(".svg") ? "image/svg+xml" : "image/png";
+    badgeData.set(file, `data:${mime};base64,${readFileSync(`assets/badges/${file}`).toString("base64")}`);
   }
-  return parts.join("\n");
+  return badgeData.get(file);
 };
 
-// Lays badge chips out left to right, wrapping at maxWidth. Returns the
+const TILE = { width: 112, art: 74, caption: 13 };
+
+// Draws one badge (artwork with its caption below) in a tile whose top-left is (x, top).
+const badgeTile = ([caption, file], x, top, theme) => [
+  `<image href="${badgeImage(file)}" x="${round(x + (TILE.width - TILE.art) / 2)}" y="${top}" width="${TILE.art}" height="${TILE.art}" preserveAspectRatio="xMidYMid meet"/>`,
+  text({ x: x + TILE.width / 2, y: top + TILE.art + 20, value: caption, font: FONTS.text, size: TILE.caption, fill: theme.text, anchor: "middle" }),
+].join("\n");
+
+const TILE_HEIGHT = TILE.art + 28;
+
+// Lays badge tiles out left to right, wrapping at maxWidth. Returns the
 // drawing and how many lines it took.
-const flowChips = (badges, left, top, maxWidth, theme) => {
-  const parts = [];
-  let x = left;
-  let line = 0;
-  for (const badge of badges) {
-    const width = chipWidth(badge);
-    if (x > left && x + width > left + maxWidth) {
-      x = left;
-      line += 1;
-    }
-    parts.push(chip(badge, x, top + line * (CHIP.height + 8), theme));
-    x += width + CHIP.gap;
-  }
-  return { body: parts.join("\n"), lines: line + 1 };
+const flowBadges = (badges, left, top, maxWidth, theme) => {
+  const perLine = Math.max(1, Math.floor(maxWidth / TILE.width));
+  const parts = badges.map((badge, index) =>
+    badgeTile(badge, left + (index % perLine) * TILE.width, top + Math.floor(index / perLine) * (TILE_HEIGHT + 8), theme));
+  return { body: parts.join("\n"), lines: Math.ceil(badges.length / perLine) };
 };
 
 const codingLabel = () =>
-  CODING.map((p) => `${p.name} (${p.handle}): ${p.solved} problems solved. Badges: ${p.badges.map(([n, s]) => (s ? `${n}, ${s} stars` : n)).join("; ")}.`).join(" ");
+  CODING.map((p) => `${p.name} (${p.handle}): ${p.solved} problems solved. Badges: ${p.badges.map(([caption]) => caption).join(", ")}.`).join(" ");
 
 const renderCoding = (theme) => {
   const width = 1000;
-  const chipsX = 358;
+  const badgesX = 358;
   const parts = [];
   let top = 0;
   CODING.forEach((profile, row) => {
-    const flow = flowChips(profile.badges, chipsX, top + 22, width - chipsX, theme);
-    const height = Math.max(76, 22 + flow.lines * (CHIP.height + 8) + 14);
+    const flow = flowBadges(profile.badges, badgesX, top + 18, width - badgesX, theme);
+    const height = Math.max(100, 18 + flow.lines * (TILE_HEIGHT + 8) + 12);
     if (row > 0) parts.push(`<line x1="0" x2="${width}" y1="${top}" y2="${top}" stroke="${theme.line}"/>`);
-    parts.push(text({ x: 0, y: top + 40, value: profile.name, font: FONTS.textBold, size: 18, fill: theme.text }));
-    parts.push(text({ x: 0, y: top + 62, value: `@${profile.handle}`, font: FONTS.text, size: 14, fill: theme.muted }));
-    parts.push(text({ x: 196, y: top + 50, value: String(profile.solved), font: FONTS.display, size: 34, fill: theme.accent }));
-    parts.push(text({ x: 196 + measure(String(profile.solved), FONTS.display, 34) + 8, y: top + 50, value: "solved", font: FONTS.text, size: 14.5, fill: theme.muted }));
+    parts.push(text({ x: 0, y: top + 48, value: profile.name, font: FONTS.textBold, size: 18, fill: theme.text }));
+    parts.push(text({ x: 0, y: top + 70, value: `@${profile.handle}`, font: FONTS.text, size: 14, fill: theme.muted }));
+    parts.push(text({ x: 196, y: top + 58, value: String(profile.solved), font: FONTS.display, size: 34, fill: theme.accent }));
+    parts.push(text({ x: 196 + measure(String(profile.solved), FONTS.display, 34) + 8, y: top + 58, value: "solved", font: FONTS.text, size: 14.5, fill: theme.muted }));
     parts.push(flow.body);
     top += height;
   });
@@ -512,9 +495,9 @@ const renderCodingNarrow = (theme) => {
     parts.push(text({ x: 0, y, value: String(profile.solved), font: FONTS.display, size: 34, fill: theme.accent }));
     parts.push(text({ x: measure(String(profile.solved), FONTS.display, 34) + 8, y, value: "problems solved", font: FONTS.text, size: 14.5, fill: theme.muted }));
     y += 18;
-    const flow = flowChips(profile.badges, 0, y, width, theme);
+    const flow = flowBadges(profile.badges, (width % TILE.width) / 2, y, width, theme);
     parts.push(flow.body);
-    y += flow.lines * (CHIP.height + 8) + 12;
+    y += flow.lines * (TILE_HEIGHT + 8) + 8;
   });
   return svgDocument({ width, height: y, label: codingLabel(), body: parts.join("\n") });
 };
